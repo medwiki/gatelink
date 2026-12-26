@@ -1,0 +1,49 @@
+plugins { id 'com.android.application' }
+
+def jsoupVersion = '1.24.1'
+
+android {
+    namespace 'net.gatelink'
+    compileSdk 35
+    buildFeatures { buildConfig true; resValues true }
+    defaultConfig {
+        applicationId 'net.gatelink'
+        minSdk 33
+        targetSdk 35
+        versionCode 5
+        resValue 'string', 'jsoup_version', jsoupVersion
+        versionName '1.9'
+    }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "org.jsoup:jsoup:${jsoupVersion}"
+}
+
+// Optional Android framework tests. Normal Android Studio builds need no test runtime.
+if (project.hasProperty('uiChecks')) {
+    android.sourceSets.test.java.srcDir(rootProject.file('tests/ui'))
+    android.testOptions.unitTests.includeAndroidResources = true
+    def screenshots = layout.buildDirectory.dir('ui-renders').get().asFile
+    def androidJars = providers.gradleProperty('robolectricJars').orNull
+    android.testOptions.unitTests.all {
+        systemProperty 'shots', screenshots.absolutePath
+        if (androidJars) systemProperty 'robolectric.dependency.dir', androidJars
+        maxHeapSize = '1800m'
+    }
+    dependencies {
+        testImplementation 'junit:junit:4.13.2'
+        testImplementation 'org.robolectric:robolectric:4.14.1'
+    }
+}

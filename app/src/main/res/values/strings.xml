@@ -1,0 +1,10 @@
+<resources>
+    <string name="elapsed">%1$02d:%2$02d:%3$02d</string>
+    <string name="network_details">Address\u2002%1$s\u2003\u2003Gateway\u2002%2$s\nDNS\u2002%3$s</string>
+    <string name="endpoint_details">%1$s\u2002·\u2002TCP %2$d%3$s</string>
+    <string name="inferred">\u0020(inferred)</string>
+    <plurals name="event_count">
+        <item quantity="one">%d entry</item>
+        <item quantity="other">%d entries</item>
+    </plurals>
+</resources>

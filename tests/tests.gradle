@@ -1,0 +1,55 @@
+// JVM checks compile the exact transport sources used by Android. No emulator or NDK.
+configurations { protocolChecks }
+dependencies { protocolChecks 'org.jsoup:jsoup:1.24.1' }
+
+def outDir = layout.buildDirectory.dir('protocol-classes')
+def compileChecks = tasks.register('compileChecks', JavaCompile) {
+    source fileTree('app/src/main/java/net/gatelink/core') { include '*.java' }
+    source fileTree('tests') { include '*.java'; exclude 'ui/**' }
+    classpath = configurations.protocolChecks
+    destinationDirectory.set(outDir)
+    options.encoding = 'UTF-8'
+    sourceCompatibility = '17'
+    targetCompatibility = '17'
+    options.release = 17
+}
+def suite = tasks.register('coreCheck') {
+    group = 'verification'
+    description = 'Run the standalone protocol, Ethernet, directory and DNS checks.'
+}
+['WireTest','LinkTest','DirectoryTest','RelayPingTest','DnsTest','LoopTest','LocalServerTest'].each { name ->
+    def test = tasks.register('run' + name, JavaExec) {
+        group = 'verification'
+        dependsOn compileChecks
+        classpath = files(outDir) + configurations.protocolChecks
+        mainClass = 'net.gatelink.core.' + name
+        if (name == 'LocalServerTest') {
+            args providers.gradleProperty('labPort').getOrElse('5555'),
+                 providers.gradleProperty('labFingerprint').getOrElse('')
+        }
+        if (name == 'LoopTest') {
+            def lab = layout.buildDirectory.dir('dns-loopback').get().asFile
+            args lab.absolutePath
+            systemProperty 'javax.net.ssl.trustStore', new File(lab, 'trusted.p12').absolutePath
+            systemProperty 'javax.net.ssl.trustStorePassword', '123456'
+            doFirst {
+                lab.mkdirs()
+                def suffix = System.getProperty('os.name').startsWith('Windows') ? '.exe' : ''
+                def keytool = new File(System.getProperty('java.home'), 'bin/keytool' + suffix)
+                ['trusted','untrusted'].each { label ->
+                    def store = new File(lab, label + '.p12')
+                    store.delete()
+                    def proc = new ProcessBuilder(keytool.absolutePath, '-genkeypair', '-alias', 'test',
+                            '-keyalg', 'RSA', '-keysize', '2048', '-storetype', 'PKCS12',
+                            '-keystore', store.absolutePath, '-storepass', '123456', '-validity', '1',
+                            '-dname', 'CN=dns.example.invalid,O=' + label,
+                            '-ext', 'SAN=dns:dns.example.invalid').inheritIO().start()
+                    if (proc.waitFor() != 0) throw new GradleException('Unable to make disposable DNS test certificate')
+                }
+            }
+            finalizedBy "cleanDnsLab"
+        }
+    }
+    if (name != 'LocalServerTest') suite.configure { dependsOn test }
+}
+tasks.register('cleanDnsLab', Delete) { delete layout.buildDirectory.dir('dns-loopback') }
